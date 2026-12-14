@@ -1,0 +1,72 @@
+# Node.js, Vite and TypeScript (keep package-lock.json)
+node_modules/
+/dist/
+/dist-ssr/
+.vite/
+.vite-temp/
+.cache/
+.npm/
+*.tsbuildinfo
+.eslintcache
+.prettier-cache
+vite.config.*.timestamp-*
+
+# Rust and Tauri (keep Cargo.lock and icons)
+/target/
+/src-tauri/target/
+/src-tauri/gen/
+**/*.rs.bk
+*.pdb
+
+# Generated maps, screenshots and test reports
+/output/
+/exports/
+/coverage/
+/.nyc_output/
+/test-results/
+/playwright-report/
+/blob-report/
+/.playwright-cli/
+*.aethermap
+!tests/**/*.aethermap
+!examples/**/*.aethermap
+
+# Local configuration, credentials and signing keys
+.env
+.env.*
+!.env.example
+!.env.*.example
+!.env.template
+*.local
+*.key
+*.pfx
+*.p12
+*.mobileprovision
+
+# Logs, temporary files and crash dumps
+*.log
+/logs/
+/tmp/
+*.tmp
+*.bak
+*.dmp
+*.stackdump
+*.swp
+*.swo
+*~
+DESIGN_PROPOSAL.md
+
+# Editor and OS metadata
+.idea/
+.vs/
+.vscode/*
+!.vscode/extensions.json
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+.DS_Store
+._*
+Thumbs.db
+Desktop.ini
+$RECYCLE.BIN/

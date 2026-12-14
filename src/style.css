@@ -1,0 +1,303 @@
+@import "tailwindcss";
+html,
+body,
+#root {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+input,
+textarea,
+[contenteditable="true"] {
+  user-select: text;
+  -webkit-user-select: text;
+}
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #40556a transparent;
+}
+button,
+summary {
+  user-select: none;
+}
+.nativeSheet {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: 410px;
+  max-height: 90vh;
+  padding: 24px;
+  border: 1px solid #526374;
+  border-radius: 16px;
+  color: #ecf5fb;
+  background: #162536;
+  box-shadow: 0 24px 75px #0007;
+}
+.nativeSheet::backdrop {
+  background: #030c1c88;
+  backdrop-filter: blur(4px);
+}
+.nativeSheet h2 {
+  font-size: 17px;
+}
+.nativeSheet h2 button {
+  margin-left: auto;
+}
+.nativeSheet h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 20px 0 12px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+  color: var(--mint);
+}
+.nativeSheet p {
+  font-size: 14px;
+  line-height: 1.7;
+  color: #bfcfe0;
+}
+.nativeSheet form {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+  margin-top: 24px;
+}
+.nativeSheet label {
+  display: block;
+  margin: 14px 0;
+}
+.nativeSheet input[type="range"] {
+  display: block;
+  margin-top: 10px;
+}
+.nativeSheet select {
+  float: right;
+  background: #0c1926;
+  color: white;
+  border-radius: 5px;
+  padding: 3px 10px;
+}
+.nativeSheet b {
+  float: right;
+}
+.desktopMenu {
+  position: relative;
+}
+.desktopMenu summary {
+  display: block;
+  color: var(--mint);
+  padding: 8px;
+}
+.desktopMenu > div {
+  position: absolute;
+  top: 40px;
+  left: 0;
+  z-index: 10;
+  background: #1b2e40;
+  border: 1px solid #41576d;
+  border-radius: 12px;
+  padding: 7px;
+  width: 210px;
+  box-shadow: 0 12px 36px #0006;
+}
+.desktopMenu button {
+  width: 100%;
+  justify-content: flex-start;
+}
+.desktopMenu kbd {
+  margin-left: auto;
+  color: #92a8b8;
+  font-size: 11px;
+}
+:root {
+  font:
+    13px/1.55 "Inter Variable",
+    "Microsoft YaHei UI",
+    sans-serif;
+  color: #e9f1f8;
+  font-variant-numeric: tabular-nums;
+  --mint: #86e5ce;
+  --line: #d9f5ff23;
+}
+.glass {
+  background: #131e2ee8;
+  backdrop-filter: blur(16px);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: 0 6px 24px #0003;
+  padding: 16px;
+}
+header,
+aside,
+footer {
+  position: fixed;
+  z-index: 2;
+}
+header,
+footer {
+  left: 16px;
+  right: 16px;
+  padding: 8px 12px !important;
+}
+header {
+  top: 16px;
+}
+footer {
+  bottom: 14px;
+  padding-block: 4px !important;
+  color: #c4d3de;
+}
+aside {
+  top: 86px;
+  max-height: calc(100vh - 162px);
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.left {
+  left: 16px;
+  width: 166px;
+  padding: 12px;
+}
+.right {
+  right: 16px;
+  width: 230px;
+  display: grid;
+  gap: 12px;
+}
+button,
+h2 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+button {
+  padding: 7px 10px;
+  min-height: 34px;
+  justify-content: center;
+  border-radius: 8px;
+  cursor: pointer;
+  transition:
+    background 120ms,
+    color 120ms;
+  color: #cbd9e5;
+  white-space: nowrap;
+}
+.left button {
+  justify-content: flex-start;
+  width: 100%;
+  padding: 10px 12px;
+  margin: 2px 0;
+}
+button:hover,
+summary:hover {
+  background: #ffffff10;
+  color: white;
+}
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+button.active {
+  background: #7de0cb22;
+  color: var(--mint);
+  box-shadow: inset 2px 0 var(--mint);
+}
+button.primary {
+  background: var(--mint);
+  color: #102c31;
+  font-weight: 650;
+}
+button.primary:hover {
+  background: #adf5e5;
+}
+button:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--mint);
+}
+.lucide {
+  width: 17px;
+  height: 17px;
+  stroke-width: 1.7;
+}
+.brand {
+  color: var(--mint);
+  height: 28px;
+  width: 28px;
+}
+strong {
+  font-size: 17px;
+  letter-spacing: -0.5px;
+}
+i {
+  height: 18px;
+  width: 1px;
+  background: var(--line);
+  margin: 0 6px;
+}
+hr {
+  border-color: var(--line);
+  margin: 12px 0;
+}
+h3,
+small,
+.muted,
+p,
+summary {
+  color: #a6b9cc;
+  font-size: 12px;
+}
+h3 {
+  margin: 6px 10px;
+  letter-spacing: 0.12em;
+}
+h2 {
+  font-size: 15px;
+  font-weight: 600;
+}
+h2 svg {
+  color: var(--mint);
+}
+small {
+  margin-left: auto;
+  font-weight: 400;
+}
+p {
+  margin-top: 12px;
+}
+.slider {
+  display: block;
+  margin: 15px 0;
+}
+.slider span {
+  display: flex;
+  justify-content: space-between;
+}
+b {
+  color: var(--mint);
+  font-weight: 500;
+}
+input[type="range"] {
+  width: 100%;
+  height: 4px;
+  accent-color: var(--mint);
+  cursor: pointer;
+}
+summary {
+  padding: 5px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.right button {
+  padding-inline: 7px;
+}
+@media (max-width: 1080px) {
+  .muted {
+    display: none;
+  }
+  header {
+    gap: 2px;
+  }
+}

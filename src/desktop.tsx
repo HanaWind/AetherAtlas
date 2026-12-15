@@ -68,6 +68,14 @@ export function ask(
   });
 }
 const initial = {
+  terrain: true,
+  boundaries: true,
+  tint: false,
+  footprints: true,
+  streetNames: true,
+  align: true,
+  buildingZoom: 1200,
+  snapRadius: 12,
   speed: 100,
   detail: 350,
   labels: 100,
@@ -87,13 +95,21 @@ export function preferences(): Preferences {
   }
 }
 type Props = {
+  home: () => void;
   open: () => void;
   legacy: () => void;
   focus: () => void;
   generate: () => void;
   apply: (p: Preferences) => void;
 };
-export function DesktopMenu({ open, legacy, focus, generate, apply }: Props) {
+export function DesktopMenu({
+  home,
+  open,
+  legacy,
+  focus,
+  generate,
+  apply,
+}: Props) {
   const menu = useRef<HTMLDetailsElement>(null),
     dialog = useRef<HTMLDialogElement>(null);
   const [draft, set] = useState(preferences);
@@ -138,6 +154,10 @@ export function DesktopMenu({ open, legacy, focus, generate, apply }: Props) {
           <Menu />
         </summary>
         <div onClick={close}>
+          <button onClick={home}>
+            <FolderOpen />
+            返回欢迎页
+          </button>
           <button onClick={generate}>
             <SlidersHorizontal />
             生成世界
@@ -164,7 +184,11 @@ export function DesktopMenu({ open, legacy, focus, generate, apply }: Props) {
       <button title="设置" aria-label="设置" onClick={settings}>
         <Settings />
       </button>
-      <dialog className="nativeSheet" aria-label="设置" ref={dialog}>
+      <dialog
+        className="nativeSheet preferences"
+        aria-label="设置"
+        ref={dialog}
+      >
         <h2>
           <Settings />
           设置
@@ -177,22 +201,55 @@ export function DesktopMenu({ open, legacy, focus, generate, apply }: Props) {
           [
             ["滚轮缩放速度", "speed", 40, 200],
             ["城市分区显示倍率", "detail", 200, 700],
+            ["建筑显示倍率", "buildingZoom", 750, 3200],
+            ["吸附半径", "snapRadius", 4, 30],
             ["标注大小", "labels", 75, 150],
           ] as const
         ).map(([name, key, min, max]) => (
           <label key={key}>
             {name}
-            <b>{draft[key]}%</b>
+            <b>
+              {draft[key]}
+              {key === "snapRadius" ? " px" : "%"}
+            </b>
             <input
               type="range"
               min={min}
               max={max}
-              step={5}
+              step={key === "snapRadius" ? 1 : key === "buildingZoom" ? 50 : 5}
               value={draft[key]}
               onChange={(e) => set({ ...draft, [key]: +e.target.value })}
             />
           </label>
         ))}
+        <h3>地貌与城市图层</h3>
+        {(
+          [
+            ["terrain", "放大时细化海岸与地貌边缘"],
+            ["boundaries", "显示城界与分区虚线"],
+            ["tint", "淡彩标记分区用途"],
+            ["footprints", "近景显示沿街房屋轮廓"],
+            ["streetNames", "近景标注街道名称"],
+          ] as const
+        ).map(([key, name]) => (
+          <label key={key}>
+            <input
+              type="checkbox"
+              checked={draft[key]}
+              onChange={(e) => set({ ...draft, [key]: e.target.checked })}
+            />{" "}
+            {name}
+          </label>
+        ))}
+        <h3>绘制与吸附</h3>
+        <label>
+          <input
+            type="checkbox"
+            checked={draft.align}
+            onChange={(e) => set({ ...draft, align: e.target.checked })}
+          />{" "}
+          逐点划界吸附顶点，拖动时联动相邻分区
+        </label>
         <label>
           <input
             type="checkbox"

@@ -1,4 +1,5 @@
-import { area } from "./district";
+import "./landing.css";
+import { area, townScale } from "./district";
 import { zones, zoneColors, buildings, plans, inside, center } from "./world";
 import { Building2, Pentagon, Fence } from "lucide-react";
 import { ask, DesktopMenu, preferences } from "./desktop";
@@ -69,6 +70,7 @@ import {
   line,
 } from "./cartography";
 import "./atlas.css";
+import { Gazetteer } from "./GazetteerPanel";
 
 const tools = {
   选择: MousePointer2,
@@ -116,12 +118,14 @@ const initial: Snapshot = {
   field: new Uint8Array(),
 };
 export function Atlas({ legacy }: { legacy: () => void }) {
+  const [creating, create] = useState(false);
   const [prefs, setPrefs] = useState(preferences);
   const [zone, setZone] = useState(zones[0]),
     [building, setBuilding] = useState(buildings[0]);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [snapshot, setSnapshot] = useState(initial),
     { world, field } = snapshot;
+  const welcome = snapshot === initial;
   const [params, settings] = useState(defaults),
     [mode, style] = useState<Mode>("政区"),
     [tool, equip] = useState<Tool>("选择");
@@ -129,6 +133,12 @@ export function Atlas({ legacy }: { legacy: () => void }) {
     [selected, select] = useState(""),
     [tab, panel] = useState("对象"),
     [query, search] = useState("");
+  const [precise, setPrecise] = useState(false),
+    [vertices, setVertices] = useState<P[]>([]);
+  useEffect(() => {
+    setVertices([]);
+  }, [city, tool, world]);
+  const pointTool = city && ["道路", "河流", "城界", "分区"].includes(tool);
   const [view, camera] = useState<Camera>({ x: 0, y: 0, z: 1 }),
     [width, radius] = useState(32),
     [bio, pigment] = useState(greens[0]),
@@ -178,6 +188,7 @@ export function Atlas({ legacy }: { legacy: () => void }) {
     [field, groundKey, mode, show.国界],
   );
   function reset() {
+    if (!canvas.current) return;
     const c = canvas.current!;
     camera(fit(c.clientWidth, c.clientHeight));
   }
@@ -187,11 +198,12 @@ export function Atlas({ legacy }: { legacy: () => void }) {
     y = canvas.current!.clientHeight / 2,
   ) {
     camera((v) => {
-      const z = Math.max(0.12, Math.min(18, v.z * f));
+      const z = Math.max(0.12, Math.min(city ? 24 : 128, v.z * f));
       return { x: x - ((x - v.x) * z) / v.z, y: y - ((y - v.y) * z) / v.z, z };
     });
   }
   function render() {
+    if (!canvas.current) return;
     const c = canvas.current!,
       ctx = c.getContext("2d")!,
       d = devicePixelRatio;
@@ -215,8 +227,29 @@ export function Atlas({ legacy }: { legacy: () => void }) {
       false,
       prefs,
     );
+    if (vertices.length && pointTool) {
+      ctx.save();
+      ctx.translate(view.x, view.y);
+      ctx.scale(view.z, view.z);
+      ctx.strokeStyle = "#036c74";
+      ctx.lineWidth = 2 / view.z;
+      ctx.beginPath();
+      for (const p of vertices) ctx.lineTo(...p);
+      if (tool === "分区" || tool === "城界") ctx.closePath();
+      ctx.stroke();
+      ctx.fillStyle = "#fff";
+      for (const p of vertices) {
+        ctx.beginPath();
+        ctx.arc(...p, 4 / view.z, 0, 7);
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
   }
   useLayoutEffect(render, [
+    vertices,
+    tool,
     view,
     base,
     world,
@@ -227,11 +260,12 @@ export function Atlas({ legacy }: { legacy: () => void }) {
     prefs,
   ]);
   useEffect(() => {
+    if (welcome) return;
     const observer = new ResizeObserver(reset);
     observer.observe(canvas.current!);
     reset();
     return () => observer.disconnect();
-  }, []);
+  }, [welcome]);
   async function run(fn: () => Promise<void>) {
     if (lock.current) return;
     lock.current = true;
@@ -292,7 +326,7 @@ export function Atlas({ legacy }: { legacy: () => void }) {
         next = generate(s, data);
       if (first) {
         setSnapshot({ world: next, field: data });
-        saved.current = next;
+        saved.current = null;
       } else record(next, data);
       settings(s);
       enter("");
@@ -329,9 +363,7 @@ export function Atlas({ legacy }: { legacy: () => void }) {
       note("仅更新海岸和地形，保留所有对象与笔迹");
     });
   }
-  useEffect(() => {
-    build(defaults, true);
-  }, []);
+
   const warn = useRef(false);
   warn.current = dirty;
   useEffect(() => {
@@ -494,6 +526,7 @@ export function Atlas({ legacy }: { legacy: () => void }) {
     if (t === "疆域" && mode === "地貌") style("政区");
   }
   useEffect(() => {
+    if (welcome) return;
     const down = (e: KeyboardEvent) => {
       if (e.key === "F5" || (e.ctrlKey && e.key === "r")) e.preventDefault();
       if ((e.target as Element).matches("input,textarea,select")) {
@@ -513,6 +546,18 @@ export function Atlas({ legacy }: { legacy: () => void }) {
         return;
       }
       if (e.key === " ") space.current = true;
+      if (vertices.length) {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          finishVertices();
+          return;
+        }
+        if (e.key === "Backspace" || (e.ctrlKey && e.key === "z")) {
+          e.preventDefault();
+          setVertices(vertices.slice(0, -1));
+          return;
+        }
+      }
       if (e.key === "Escape") {
         drag.current = undefined;
         render();
@@ -559,6 +604,27 @@ export function Atlas({ legacy }: { legacy: () => void }) {
   }
   function hit([x, y]: P) {
     if (!city && show.城镇 && view.z >= prefs.detail / 100) {
+      if (show.遗迹 && view.z >= prefs.buildingZoom / 100) {
+        for (const town of locals)
+          if (
+            town.kind === "城市" &&
+            Math.abs(x - town.x) < 25 &&
+            Math.abs(y - town.y) < 15
+          ) {
+            const found = world.items.find(
+              (o) =>
+                o.map === town.id &&
+                !o.points &&
+                Math.hypot(
+                  x - town.x - (o.x - 800) * townScale,
+                  y - town.y - (o.y - 450) * townScale,
+                ) *
+                  view.z <
+                  11,
+            );
+            if (found) return found;
+          }
+      }
       const place = locals.find(
         (o) =>
           o.kind === "城市" &&
@@ -571,8 +637,8 @@ export function Atlas({ legacy }: { legacy: () => void }) {
               area(part) &&
               inside(
                 part.points,
-                (x - o.x) / 0.029 + 800,
-                (y - o.y) / 0.029 + 450,
+                (x - o.x) / townScale + 800,
+                (y - o.y) / townScale + 450,
               ),
           ),
       );
@@ -600,6 +666,7 @@ export function Atlas({ legacy }: { legacy: () => void }) {
           o.points &&
           !isBrush(o) &&
           !area(o) &&
+          !(o.subtype === "支路" && view.z < 0.42) &&
           (o.kind === "河流" ? show.河流 : show.道路) &&
           pathDist(o, x, y) < 4 / view.z,
       ) ||
@@ -621,7 +688,30 @@ export function Atlas({ legacy }: { legacy: () => void }) {
       (p[0] <= 0 || p[1] <= 0 || p[0] >= 1599.9 || p[1] >= 899.9)
     )
       return;
+    if (precise && pointTool && t === tool) {
+      const next = snapPoint(p, t);
+      if (
+        !vertices.length ||
+        Math.hypot(
+          next[0] - vertices.at(-1)![0],
+          next[1] - vertices.at(-1)![1],
+        ) *
+          view.z >
+          2
+      )
+        setVertices([...vertices, next]);
+      return;
+    }
     const item = t === "选择" ? hit(p) : undefined;
+    if (item && item.map !== city) {
+      choose(item, true);
+      return;
+    }
+    if (!city && item?.kind === "城市" && view.z >= prefs.detail / 100) {
+      choose(item);
+      drag.current = { tool: "平移", points: [p], x: e.clientX, y: e.clientY };
+      return;
+    }
     if (item) choose(item);
     else if (t === "选择") select("");
     drag.current = {
@@ -692,7 +782,32 @@ export function Atlas({ legacy }: { legacy: () => void }) {
             return [clamp(a + dx * w, 1599.9), clamp(b + dy * w, 899.9)];
           });
           const [cx, cy] = area(o) ? center(points) : points[0];
-          patch(o, { points, x: cx, y: cy });
+          if (prefs.align && o.kind === "分区") {
+            const before = o.points;
+            commit(
+              world.items.map((other) => {
+                if (other.id === o.id) return { ...o, points, x: cx, y: cy };
+                if (
+                  other.map !== city ||
+                  other.kind !== "分区" ||
+                  !other.points
+                )
+                  return other;
+                let changed = false;
+                const moved = other.points.map((p) => {
+                  const i = before.findIndex(
+                    (q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 0.001,
+                  );
+                  if (i < 0) return p;
+                  changed = true;
+                  return points[i];
+                });
+                if (!changed) return other;
+                const [x, y] = center(moved);
+                return { ...other, points: moved, x, y };
+              }),
+            );
+          } else patch(o, { points, x: cx, y: cy });
           return;
         }
         patch(o, {
@@ -706,6 +821,35 @@ export function Atlas({ legacy }: { legacy: () => void }) {
       }
       return;
     }
+    addFeature(d.tool, d.points, x, y);
+  }
+  function snapPoint(p: P, t: Tool): P {
+    const border = t === "分区" || t === "城界";
+    if (!(border ? prefs.align : t === "道路" && prefs.snap)) return p;
+    let best = p,
+      dist = prefs.snapRadius / view.z;
+    for (const o of locals)
+      if (border ? area(o) : o.kind === "道路")
+        for (const q of o.points || []) {
+          const r = Math.hypot(q[0] - p[0], q[1] - p[1]);
+          if (r < dist) {
+            dist = r;
+            best = q;
+          }
+        }
+    return best;
+  }
+  function finishVertices() {
+    if (
+      !pointTool ||
+      vertices.length < (["分区", "城界"].includes(tool) ? 3 : 2)
+    )
+      return;
+    addFeature(tool, vertices, ...vertices[0]);
+    setVertices([]);
+  }
+  function addFeature(tool: Tool, points: P[], x: number, y: number) {
+    const d = { tool, points };
     const kind = d.tool === "遗迹" ? poi : (d.tool as Kind);
     const parent =
       city ||
@@ -725,9 +869,12 @@ export function Atlas({ legacy }: { legacy: () => void }) {
         note("按住左键拖动画出闭合区域");
         return;
       }
-      const pts = d.points.filter(
-        (p, i) => i % Math.max(1, Math.floor(d.points.length / 80)) === 0,
-      );
+      const pts =
+        precise && pointTool
+          ? d.points
+          : d.points.filter(
+              (p, i) => i % Math.max(1, Math.floor(d.points.length / 80)) === 0,
+            );
       const [cx, cy] = center(pts);
       Object.assign(o, {
         x: cx,
@@ -755,7 +902,7 @@ export function Atlas({ legacy }: { legacy: () => void }) {
         for (const i of [0, d.points.length - 1]) {
           const [px, py] = d.points[i];
           const snap = nodes.find(
-            ([a, b]) => Math.hypot(px - a, py - b) < 12 / view.z,
+            ([a, b]) => Math.hypot(px - a, py - b) < prefs.snapRadius / view.z,
           );
           if (snap) d.points[i] = snap;
         }
@@ -804,6 +951,162 @@ export function Atlas({ legacy }: { legacy: () => void }) {
         : [o.kind, o.name, o.entity_id].join(" ").includes(query)),
   );
   const tabs = ["对象", "生成", "图层"];
+  const basic = (
+    <>
+      {" "}
+      <label>
+        构图
+        <select
+          value={params.layout}
+          onChange={(e) => settings({ ...params, layout: +e.target.value })}
+        >
+          {["双大陆", "泛大陆", "群岛", "内海"].map((t, i) => (
+            <option key={t} value={i}>
+              {t}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
+        种子
+        <div className="flex">
+          <input
+            type="number"
+            value={params.seed}
+            onChange={(e) =>
+              settings({
+                ...params,
+                seed: clamp(Math.floor(+e.target.value), 4294967295),
+              })
+            }
+          />
+          <button
+            onClick={() =>
+              settings({
+                ...params,
+                seed: Math.floor(Math.random() * 9999999),
+              })
+            }
+          >
+            <Shuffle />
+          </button>
+        </div>
+      </label>
+      {(
+        [
+          ["海平面", "sea", -60, 60],
+          ["海岸破碎度", "rough", 0, 180],
+          ["国家数量", "nations", 2, 24],
+          ["聚落与遗迹", "towns", 0, 300],
+        ] as const
+      ).map(([name, key, min, max]) => (
+        <label key={key}>
+          {name} <b>{params[key]}</b>
+          <input
+            type="range"
+            min={min}
+            max={max}
+            value={params[key]}
+            onChange={(e) => settings({ ...params, [key]: +e.target.value })}
+          />
+        </label>
+      ))}
+    </>
+  );
+  const advanced = (
+    <details>
+      <summary>进阶 · 水系和聚落</summary>
+      {(
+        [
+          ["河流源点", "rivers", 104, 240],
+          ["道路连接比例 %", "roads", 100, 100],
+          ["遗迹比例 %", "ruins", 11, 80],
+        ] as const
+      ).map(([title, key, fallback, max]) => (
+        <label key={key}>
+          {title}
+          <b>{params[key] ?? fallback}</b>
+          <input
+            type="range"
+            min={0}
+            max={max}
+            value={params[key] ?? fallback}
+            onChange={(e) => settings({ ...params, [key]: +e.target.value })}
+          />
+        </label>
+      ))}
+      <label>
+        城市默认布局
+        <select
+          value={params.townPlan ?? "混合"}
+          onChange={(e) => settings({ ...params, townPlan: e.target.value })}
+        >
+          {["混合", ...plans].map((v) => (
+            <option key={v}>{v}</option>
+          ))}
+        </select>
+      </label>
+    </details>
+  );
+  if (welcome)
+    return (
+      <div className="landing">
+        <div className="chart">
+          <Compass />
+          <span> AETHER ATLAS　 /　 CARTOGRAPHY </span>
+        </div>
+        <section className="inspector startPage">
+          <b>✧　AETHERATLAS　 /　 地图工作室</b>
+          <h1>{creating ? "新建世界" : "AetherAtlas"}</h1>
+          {creating ? (
+            <>
+              {basic}
+              {advanced}
+              <hr />
+              <div className="flex">
+                <button disabled={busy} onClick={() => create(false)}>
+                  返回
+                </button>
+                <button
+                  className="primary"
+                  disabled={busy}
+                  onClick={() => build(params, true)}
+                >
+                  创建地图
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <p>从大陆到街巷，绘制你的世界。</p>
+              <button
+                className="primary"
+                disabled={busy}
+                onClick={() => {
+                  settings({
+                    ...defaults,
+                    seed: crypto.getRandomValues(new Uint32Array(1))[0],
+                  });
+                  create(true);
+                }}
+              >
+                <Plus />
+                新建地图
+              </button>
+              <button disabled={busy} onClick={open}>
+                <FolderOpen />
+                打开工程<small>.aethermap</small>
+              </button>
+              <button disabled={busy} onClick={legacy}>
+                <PenTool />
+                岛屿画室<small>独立工作区</small>
+              </button>
+            </>
+          )}
+          <p role="status">{busy ? "正在准备地图…" : status}</p>
+        </section>
+      </div>
+    );
   return (
     <div className={"atlas " + (hidden ? "wide" : "")}>
       <header>
@@ -811,6 +1114,13 @@ export function Atlas({ legacy }: { legacy: () => void }) {
         <strong>AetherAtlas</strong>
         <i />
         <DesktopMenu
+          home={async () => {
+            if (
+              !lock.current &&
+              (!dirty || (await ask("返回欢迎页将放弃未保存的修改。继续吗？")))
+            )
+              location.reload();
+          }}
           open={open}
           focus={() => focus(!hidden)}
           generate={() => {
@@ -824,6 +1134,16 @@ export function Atlas({ legacy }: { legacy: () => void }) {
               (await ask("离开世界编辑，未保存修改会丢失。继续吗？"))
             )
               legacy();
+          }}
+        />
+        <Gazetteer
+          world={world}
+          city={city}
+          selected={selected}
+          locate={(o) => {
+            focus(false);
+            search("");
+            choose(o, true);
           }}
         />
         <div className="grow" />
@@ -940,11 +1260,13 @@ export function Atlas({ legacy }: { legacy: () => void }) {
                   ? active?.points
                     ? "拖动局部改线 · Shift 拖动整条路线"
                     : "点选区域或地标 · 拖动调整位置 · 双击城市进入"
-                  : tool === "分区" || tool === "城界"
-                    ? "拖动画轮廓，松开闭合 · 选择后拖动边缘调整"
-                    : strokes.includes(tool)
-                      ? "拖动画笔 · [ ] 调宽度 · Ctrl+Z 撤销"
-                      : "点击地图放置 · 空格拖动平移")}
+                  : pointTool && precise
+                    ? "逐点绘制 · Enter 完成 · Backspace 回退"
+                    : tool === "分区" || tool === "城界"
+                      ? "拖动画轮廓，松开闭合 · 选择后拖动边缘调整"
+                      : strokes.includes(tool)
+                        ? "拖动画笔 · [ ] 调宽度 · Ctrl+Z 撤销"
+                        : "点击地图放置 · 空格拖动平移")}
           </span>
           <div className="grow" />
           <button onClick={() => zoom(0.8)}>
@@ -996,67 +1318,7 @@ export function Atlas({ legacy }: { legacy: () => void }) {
             <>
               <h2>生成世界</h2>
               <p>只需修改想控制的参数。重新生成可撤销。</p>
-              <label>
-                构图
-                <select
-                  value={params.layout}
-                  onChange={(e) =>
-                    settings({ ...params, layout: +e.target.value })
-                  }
-                >
-                  {["双大陆", "泛大陆", "群岛", "内海"].map((t, i) => (
-                    <option key={t} value={i}>
-                      {t}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                种子
-                <div className="flex">
-                  <input
-                    type="number"
-                    value={params.seed}
-                    onChange={(e) =>
-                      settings({
-                        ...params,
-                        seed: clamp(Math.floor(+e.target.value), 4294967295),
-                      })
-                    }
-                  />
-                  <button
-                    onClick={() =>
-                      settings({
-                        ...params,
-                        seed: Math.floor(Math.random() * 9999999),
-                      })
-                    }
-                  >
-                    <Shuffle />
-                  </button>
-                </div>
-              </label>
-              {(
-                [
-                  ["海平面", "sea", -60, 60],
-                  ["海岸破碎度", "rough", 0, 180],
-                  ["国家数量", "nations", 2, 24],
-                  ["聚落与遗迹", "towns", 0, 300],
-                ] as const
-              ).map(([name, key, min, max]) => (
-                <label key={key}>
-                  {name} <b>{params[key]}</b>
-                  <input
-                    type="range"
-                    min={min}
-                    max={max}
-                    value={params[key]}
-                    onChange={(e) =>
-                      settings({ ...params, [key]: +e.target.value })
-                    }
-                  />
-                </label>
-              ))}
+              {basic}
               <button
                 className="active w-full"
                 onClick={reshape}
@@ -1065,43 +1327,7 @@ export function Atlas({ legacy }: { legacy: () => void }) {
                 只调整海平面与海岸
               </button>
               <p>保留对象和手绘笔迹，河道与道路仍在原位。</p>
-              <details>
-                <summary>进阶 · 水系和聚落</summary>
-                {(
-                  [
-                    ["河流源点", "rivers", 104, 240],
-                    ["道路连接比例 %", "roads", 100, 100],
-                    ["遗迹比例 %", "ruins", 11, 80],
-                  ] as const
-                ).map(([title, key, fallback, max]) => (
-                  <label key={key}>
-                    {title}
-                    <b>{params[key] ?? fallback}</b>
-                    <input
-                      type="range"
-                      min={0}
-                      max={max}
-                      value={params[key] ?? fallback}
-                      onChange={(e) =>
-                        settings({ ...params, [key]: +e.target.value })
-                      }
-                    />
-                  </label>
-                ))}
-                <label>
-                  城市默认布局
-                  <select
-                    value={params.townPlan ?? "混合"}
-                    onChange={(e) =>
-                      settings({ ...params, townPlan: e.target.value })
-                    }
-                  >
-                    {["混合", ...plans].map((v) => (
-                      <option key={v}>{v}</option>
-                    ))}
-                  </select>
-                </label>
-              </details>
+              {advanced}
               <hr />
               <button className="primary w-full" onClick={() => build(params)}>
                 重新生成整个世界
@@ -1298,6 +1524,39 @@ export function Atlas({ legacy }: { legacy: () => void }) {
               ) : (
                 <>
                   <h2>{tool === "选择" ? "地图索引" : tool}</h2>
+                  {pointTool && (
+                    <>
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={precise}
+                          onChange={(e) => {
+                            setPrecise(e.target.checked);
+                            setVertices([]);
+                          }}
+                        />{" "}
+                        逐点绘制
+                      </label>
+                      {precise && (
+                        <>
+                          <p>
+                            点击添加顶点 · Backspace 退一点 · Enter 完成 · Esc
+                            取消
+                          </p>
+                          <button
+                            className="primary w-full"
+                            disabled={
+                              vertices.length <
+                              (["分区", "城界"].includes(tool) ? 3 : 2)
+                            }
+                            onClick={finishVertices}
+                          >
+                            完成绘制 · {vertices.length} 点
+                          </button>
+                        </>
+                      )}
+                    </>
+                  )}
                   {tool === "分区" && (
                     <div className="swatches">
                       {zones.map((name, i) => (

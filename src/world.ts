@@ -366,6 +366,49 @@ export function cityPlan(city: Item) {
     items.push(o);
     return o;
   };
+
+  // Intersect parallel streets with each generated convex block. Store the
+  // results as ordinary editable paths so a later redraw never regenerates them.
+  function sideStreets() {
+    for (const [i, z] of items.filter((o) => o.kind === "分区").entries()) {
+      if (z.subtype === "园林") continue;
+      const pts = z.points!;
+      const angle =
+        layout === "古城"
+          ? Math.atan2(z.y - 450, z.x - 800)
+          : i % 2
+            ? Math.PI / 2
+            : 0;
+      const dx = Math.cos(angle),
+        dy = Math.sin(angle);
+      const offset = ([x, y]: P) => (y - z.y) * dx - (x - z.x) * dy;
+      for (const k of [-132, -45, 45, 132]) {
+        const hits: P[] = [];
+        pts.forEach((a, j) => {
+          const b = pts[(j + 1) % pts.length],
+            u = offset(a),
+            v = offset(b);
+          if (u < k === v < k) return;
+          const t = (k - u) / (v - u);
+          hits.push([a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])]);
+        });
+        if (
+          hits.length !== 2 ||
+          Math.hypot(hits[0][0] - hits[1][0], hits[0][1] - hits[1][1]) < 92
+        )
+          continue;
+        const street = add(
+          "道路",
+          names[i] +
+            ["西巷", "南巷", "北巷", "东巷"][[-132, -45, 45, 132].indexOf(k)],
+          hits,
+          4,
+        );
+        street.subtype = "支路";
+      }
+    }
+    return items;
+  }
   if (layout === "古城") {
     // Clip each district to the old town wall and bisectors of neighbouring centres.
     const wall: P[] = Array.from({ length: 15 }, (_, i) => {
@@ -420,7 +463,7 @@ export function cityPlan(city: Item) {
         edges.add(key);
       });
     }
-    return items;
+    return sideStreets();
   }
   const cols = layout === "棋盘" ? 5 : 4,
     rows = 3;
@@ -481,7 +524,7 @@ export function cityPlan(city: Item) {
       );
     else add("道路", names[i] + "大道", line, 11);
   }
-  return items;
+  return sideStreets();
 }
 export function validate(d: World) {
   if (

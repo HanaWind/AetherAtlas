@@ -1,3 +1,4 @@
+import type { Preferences } from "./desktop";
 import { type Item, type P, buildings } from "./world";
 type C = CanvasRenderingContext2D;
 const shapes = [
@@ -33,81 +34,156 @@ export function polygon(c: C, p: P[]) {
   c.closePath();
 }
 export const area = (o: Item) => o.kind === "城界" || o.kind === "分区";
+
+export const townScale = 0.029;
+function street(c: C, o: Item, scale: number, prefs: Preferences) {
+  if (o.subtype === "支路" && scale < 0.42) return;
+  const pts = o.points!,
+    road = o.kind === "道路";
+  const width = Math.max(o.width || 3, 1.15 / scale);
+  if (road && prefs.footprints && scale >= 0.55) {
+    // Stable contextual footprints, independent of administrative polygons.
+    for (let i = 1; i < pts.length; i++) {
+      const [x, y] = pts[i - 1],
+        [u, v] = pts[i],
+        len = Math.hypot(u - x, v - y);
+      if (len < 28) continue;
+      c.save();
+      c.translate(x, y);
+      c.rotate(Math.atan2(v - y, u - x));
+      for (let j = 14; j < len - 12; j += 17) {
+        for (const sign of [-1, 1]) {
+          const t = Math.sin(j * 7 + x + y * 3 + sign);
+          if (t < -0.84) continue;
+          const depth = 10 + 4 * t,
+            offset = width * 0.5 + 4;
+          c.fillStyle = "#d8c7af";
+          c.strokeStyle = "#816d5977";
+          c.lineWidth = 0.75 / scale;
+          const top = sign > 0 ? offset : -offset - depth;
+          c.fillRect(j, top, 12, depth);
+          c.strokeRect(j, top, 12, depth);
+        }
+      }
+      c.restore();
+    }
+  }
+  c.beginPath();
+  for (const p of pts) c.lineTo(...p);
+  c.strokeStyle = road ? "#766d6088" : "#4c93ae";
+  c.lineWidth = width + 1.5 / scale;
+  c.stroke();
+  c.strokeStyle = o.color || (road ? "#fff9e8" : "#87cadd");
+  c.lineWidth = width;
+  c.stroke();
+  if (road && prefs.streetNames && scale >= 1.25) {
+    const [x, y] = pts[0],
+      [u, v] = pts.at(-1)!;
+    if (Math.hypot(u - x, v - y) * scale < o.name.length * 16) return;
+    c.save();
+    const mid = Math.floor((pts.length - 1) / 2),
+      p = pts[mid],
+      q = pts[mid + 1];
+    c.translate((p[0] + q[0]) / 2, (p[1] + q[1]) / 2);
+    c.rotate(Math.atan((q[1] - p[1]) / (q[0] - p[0] || 0.001)));
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.font = (11 * prefs.labels) / 100 / scale + "px sans-serif";
+    c.lineWidth = 3 / scale;
+    c.strokeStyle = "#fff9e8";
+    c.fillStyle = "#625445";
+    c.strokeText(o.name, 0, 0);
+    c.fillText(o.name, 0, 0);
+    c.restore();
+  }
+}
 export function districts(
   c: C,
   objects: Item[],
   scale: number,
   names: boolean,
   selection: string,
+  prefs: Preferences,
+  roads: boolean,
+  rivers: boolean,
   compact = false,
 ) {
   const list = objects.filter(area);
+  c.save();
+  if (compact) {
+    const wall = list.find((o) => o.kind === "城界");
+    if (wall?.points) {
+      polygon(c, wall.points);
+      c.fillStyle = "#eee9d9";
+      c.fill();
+    }
+  }
   for (const o of list) {
-    if (!o.points) continue;
-    polygon(c, o.points);
-    const wall = o.kind === "城界";
-    if (!wall) {
-      c.fillStyle = o.color || "#deb892";
-      c.globalAlpha = 0.85;
+    if (!o.points || o.kind === "城界") continue;
+    if (prefs.tint || o.id === selection || o.subtype === "园林") {
+      polygon(c, o.points);
+      c.globalAlpha = o.id === selection ? 0.34 : 0.18;
+      c.fillStyle = o.color || "#76b19d";
       c.fill();
       c.globalAlpha = 1;
-      if (!compact) {
-        c.save();
-        c.clip();
-        c.fillStyle = "#51463622";
-        for (let x = o.x - 300; x < o.x + 300; x += 42)
-          for (let y = o.y - 240; y < o.y + 240; y += 34) {
-            if (o.subtype === "园林") {
-              c.beginPath();
-              c.arc(x, y, 9, 0, 7);
-              c.fill();
-            } else c.fillRect(x, y, 32, 25);
-          }
-        c.restore();
-        polygon(c, o.points);
-      }
     }
+  }
+  for (const o of [...objects].sort(
+    (a, b) => Number(b.subtype === "支路") - Number(a.subtype === "支路"),
+  ))
+    if (
+      o.points &&
+      ((roads && o.kind === "道路") || (rivers && o.kind === "河流"))
+    )
+      street(c, o, scale, {
+        ...prefs,
+        streetNames: names && prefs.streetNames,
+      });
+  for (const o of list) {
+    if (!o.points || (!prefs.boundaries && o.id !== selection)) continue;
+    const wall = o.kind === "城界";
+    polygon(c, o.points);
+    c.lineWidth = (o.id === selection ? 2.5 : wall ? 1.65 : 1) / scale;
     c.strokeStyle =
-      o.id === selection ? "#005d68" : wall ? "#2d4850" : "#674f43";
-    c.lineWidth = compact ? (wall ? 1.8 : 1) / scale : o.width || 2;
-    if (!wall) c.setLineDash([8, 5]);
+      o.id === selection ? "#007870" : wall ? "#473e61" : "#694f77c9";
+    c.setLineDash((wall ? [11, 4, 2, 4] : [5, 4]).map((n) => n / scale));
     c.stroke();
     c.setLineDash([]);
     if (o.id === selection)
-      for (const xy of o.points) {
+      for (const p of o.points) {
         c.beginPath();
-        c.arc(...xy, 5 / scale, 0, 7);
-        c.fillStyle = "#fff";
+        c.arc(...p, 4 / scale, 0, 7);
+        c.fillStyle = "white";
         c.fill();
         c.stroke();
       }
   }
-  if (names)
+  if (names && scale >= 0.29)
     for (const o of list)
       if (o.kind === "分区") {
-        const f = compact ? Math.min(40, 10 / scale) : Math.min(36, 14 / scale);
-        c.font = "bold " + f + 'px "Microsoft YaHei"';
+        const f = (13 * prefs.labels) / 100 / scale;
+        c.font = "bold " + f + "px sans-serif";
         c.textAlign = "center";
-        c.textBaseline = "middle";
-        c.lineWidth = f * 0.22;
-        c.strokeStyle = "#fff6da";
-        c.fillStyle = "#4a3831";
-        c.strokeText(o.name, o.x, o.y - f * 2);
-        c.fillText(o.name, o.x, o.y - f * 2);
+        c.lineWidth = f * 0.26;
+        c.strokeStyle = "#fffaf1";
+        c.fillStyle = "#524458";
+        c.strokeText(o.name, o.x, o.y - 1.6 * f);
+        c.fillText(o.name, o.x, o.y - 1.6 * f);
       }
+  c.restore();
 }
 export function cityDetail(
   c: C,
   all: Item[],
   scale: number,
-  threshold: number,
+  prefs: Preferences,
   names: boolean,
   roads: boolean,
   icons: boolean,
   rivers: boolean,
 ) {
-  if (scale < threshold) return;
-  const k = 0.029;
+  if (scale < prefs.detail / 100) return;
+  const k = townScale;
   const screen = c.getTransform();
   for (const town of all)
     if (town.kind === "城市") {
@@ -126,23 +202,28 @@ export function cityDetail(
       c.translate(town.x, town.y);
       c.scale(k, k);
       c.translate(-800, -450);
-      districts(c, parts, scale * k, names && scale >= 9, "", true);
-      if (roads || rivers)
-        for (const o of parts)
-          if (
-            ((o.kind === "道路" && roads) || (o.kind === "河流" && rivers)) &&
-            o.points
-          ) {
+      const s = scale * k;
+      districts(c, parts, s, names, "", prefs, roads, rivers, true);
+      if (icons && scale >= prefs.buildingZoom / 100)
+        for (const o of parts) {
+          if (o.points) continue;
+          if (o.kind === "建筑") symbol(c, o, 0.79 / s);
+          else if (o.kind !== "地名") {
+            c.fillStyle = "#805336";
             c.beginPath();
-            for (const xy of o.points) c.lineTo(...xy);
-            c.strokeStyle =
-              o.color || (o.kind === "河流" ? "#328ca6" : "#fff4ce");
-            c.lineWidth = Math.max(o.width || 1, 1 / (scale * k));
-            c.stroke();
+            c.arc(o.x, o.y, 4 / s, 0, 7);
+            c.fill();
           }
-      if (icons && scale >= 12)
-        for (const o of parts)
-          if (o.kind === "建筑") symbol(c, o, 0.68 / (scale * k));
+          if (names && s >= 0.58) {
+            c.font = (12 * prefs.labels) / 100 / s + "px sans-serif";
+            c.textAlign = "center";
+            c.lineWidth = 3 / s;
+            c.strokeStyle = "#fff9ea";
+            c.fillStyle = "#293943";
+            c.strokeText(o.name, o.x, o.y + 23 / s);
+            c.fillText(o.name, o.x, o.y + 23 / s);
+          }
+        }
       c.restore();
     }
 }

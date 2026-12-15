@@ -248,6 +248,22 @@ async fn read_atlas() -> Result<Response, String> {
     }
     Ok(Response::new(fs::read(path).map_err(err)?))
 }
+#[tauri::command]
+async fn export_companion(format: String, content: String) -> Result<bool, String> {
+    if content.len() > 96 * 1024 * 1024 {
+        return Err("导出内容过大".into());
+    }
+    match format.as_str() {
+        "svg" if content.starts_with("<svg ") => {}
+        "json" if content.starts_with('{') => {}
+        _ => return Err("不支持的导出类型".into()),
+    }
+    let Some(path) = choose(&format, true)? else {
+        return Ok(false);
+    };
+    write_file(&path, &format, content.as_bytes())?;
+    Ok(true)
+}
 fn main() {
     tauri::Builder::default()
         .manage(Mutex::new(Studio::default()))
@@ -259,7 +275,8 @@ fn main() {
             save,
             globe,
             write_atlas,
-            read_atlas
+            read_atlas,
+            export_companion
         ])
         .run(tauri::generate_context!())
         .expect("AetherAtlas startup");

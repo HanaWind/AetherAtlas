@@ -16,6 +16,17 @@ for (const plan of plans)
     if (plan === "空白") return assert.equal(parts.length, 0);
     assert.equal(parts.filter((o) => o.kind === "城界").length, 1);
     assert.ok(parts.some((o) => o.kind === "道路"));
+    const lanes = parts.filter((o) => o.subtype === "支路");
+    assert.ok(lanes.length > 0);
+    for (const lane of lanes) {
+      assert.equal(lane.map, city.id);
+      assert.equal(lane.kind, "道路");
+      assert.ok(
+        parts.some(
+          (o) => o.kind === "分区" && inside(o.points, lane.x, lane.y),
+        ),
+      );
+    }
     const zones = parts.filter((o) => o.kind === "分区");
     assert.ok(zones.length > 5);
     assert.equal(

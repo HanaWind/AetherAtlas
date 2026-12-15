@@ -1,3 +1,4 @@
+import { biome, terrainTiles } from "./terrainDetail";
 import { area, districts, symbol, cityDetail } from "./district";
 import type { Preferences } from "./desktop";
 import { type Item, type P, W, H, index, near, random } from "./world";
@@ -104,6 +105,7 @@ export function baseMap(
   }
   const vintage = mode === "古典",
     physical = mode === "地貌";
+  const classes = physical ? new Uint16Array(W * H) : undefined;
   const sea = rgb(vintage ? "#3d5970" : "#198cd5");
   const sand = rgb(vintage ? "#e4c694" : "#d4d498");
   const rng = random(42);
@@ -178,25 +180,8 @@ export function baseMap(
         land[i + W * 2] < 128;
       const edge = owner[i] !== owner[i - 2] || owner[i] !== owner[i - W * 2];
       if (physical) {
-        color =
-          pigments[climate[i] - 1] ||
-          biomes[
-            h > 205
-              ? 6
-              : h > 166
-                ? 5
-                : h > 143
-                  ? 4
-                  : wet < 69
-                    ? 7
-                    : wet < 100
-                      ? 3
-                      : wet < 134
-                        ? 2
-                        : wet < 165
-                          ? 0
-                          : 1
-          ];
+        color = pigments[climate[i] - 1] || biomes[biome(h, wet)];
+        classes![i] = climate[i] ? climate[i] + 9 : biomes.indexOf(color) + 1;
         light +=
           (h - (field[k + 1 - 4 * W - 4] ?? h)) * 0.95 + (h % 20 < 2 ? -6 : 0);
       } else {
@@ -214,6 +199,7 @@ export function baseMap(
   }
   ctx.putImageData(img, 0, 0);
   return {
+    detail: classes ? terrainTiles(W, H, classes, out, field) : undefined,
     canvas,
     coast,
     frontier,
@@ -254,10 +240,11 @@ export function drawAtlas(
   c.rect(0, 0, 1600, 900);
   c.clip();
   if (city) {
-    c.fillStyle = "#cdd5ba";
+    c.fillStyle = "#eee9d9";
     c.fillRect(0, 0, 1600, 900);
   } else if (base) c.drawImage(base.canvas, 0, 0, 1600, 900);
-  const size = exporting ? 1 : Math.min(2.5, Math.max(0.11, 1 / z ** 0.82));
+  if (!city && !exporting && prefs.terrain) base?.detail?.(c);
+  const size = exporting ? 1 : Math.min(2.5, z > 6 ? 1.35 / z : 1 / z ** 0.82);
   c.lineCap = "round";
   c.lineJoin = "round";
   if (!city && base) {
@@ -285,9 +272,12 @@ export function drawAtlas(
     c.globalAlpha = 1;
   }
   const local = items.filter((i) => i.map === city && !isBrush(i));
-  if (city) districts(c, local, z, show.地名, selection);
+  if (city)
+    districts(c, local, z, show.地名, selection, prefs, show.道路, show.河流);
   for (const o of local) {
     if (area(o) || !o.points || !(o.kind === "河流" ? show.河流 : show.道路))
+      continue;
+    if (city && ["道路", "河流"].includes(o.kind) && o.id !== selection)
       continue;
     c.strokeStyle =
       o.id === selection
@@ -314,16 +304,7 @@ export function drawAtlas(
     }
   }
   if (!city && show.城镇)
-    cityDetail(
-      c,
-      items,
-      z,
-      prefs.detail / 100,
-      show.地名,
-      show.道路,
-      show.遗迹,
-      show.河流,
-    );
+    cityDetail(c, items, z, prefs, show.地名, show.道路, show.遗迹, show.河流);
   const boxes: number[][] = [];
   function label(
     text: string,
@@ -376,7 +357,8 @@ export function drawAtlas(
       z >= prefs.detail / 100 &&
       items.some((i) => i.map === o.id && area(i))
     ) {
-      if (show.城镇 && show.地名) label(o.name, o.x, o.y - 14, 14, true);
+      if (show.城镇 && show.地名 && z < 30)
+        label(o.name, o.x, o.y - 14, 14, true);
       continue;
     }
     const selected = o.id === selection;

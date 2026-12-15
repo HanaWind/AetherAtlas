@@ -1,0 +1,78 @@
+.landing {
+  height: 100vh;
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  align-items: center;
+  padding: 5vh 9vw;
+  background:
+    radial-gradient(ellipse at 28% 45%, #214951, transparent 54%), #0c1826;
+  color: #e8f3f7;
+  overflow: auto;
+}
+.chart {
+  display: grid;
+  place-items: center;
+  gap: 30px;
+  color: #95dbc6;
+  letter-spacing: 0.26em;
+  font-size: 11px;
+}
+.chart svg {
+  width: min(32vw, 55vh);
+  height: auto;
+  stroke-width: 0.25;
+  outline: 1px dashed #a2ddd752;
+  outline-offset: 10px;
+  border-radius: 100%;
+  background: repeating-radial-gradient(
+    circle,
+    transparent 0 14%,
+    #c4ead72b 14.2% 14.4%
+  );
+  transform: rotate(-12deg);
+}
+.landing .startPage {
+  width: min(420px, 42vw);
+  max-height: 90vh;
+  padding: 32px;
+  border: 1px solid #95c8ce38;
+  border-radius: 18px;
+  background: #152637e6;
+  box-shadow: 0 20px 64px #0003;
+  overflow: auto;
+}
+.landing .startPage > b {
+  float: none;
+  letter-spacing: 0.13em;
+  font-size: 11px;
+}
+.startPage h1 {
+  font-size: 36px;
+  font-weight: 600;
+  margin: 12px 0;
+  letter-spacing: -0.04em;
+}
+.startPage > button {
+  width: 100%;
+  justify-content: flex-start;
+  padding: 15px;
+  margin-top: 10px;
+  border: 1px solid #ffffff16;
+}
+.startPage > p:first-of-type {
+  margin-bottom: 26px;
+}
+.nativeSheet.preferences {
+  overflow: auto;
+  width: min(520px, 92vw);
+  scrollbar-width: thin;
+}
+.preferences form {
+  position: sticky;
+  bottom: -24px;
+  background: #162536;
+  padding: 14px 0;
+}
+.preferences input[type="checkbox"] {
+  accent-color: #8cdec9;
+}

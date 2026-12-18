@@ -1,66 +1,267 @@
 .landing {
   height: 100vh;
   display: grid;
-  grid-template-columns: 1.35fr 1fr;
-  align-items: center;
-  padding: 5vh 9vw;
-  background:
-    radial-gradient(ellipse at 28% 45%, #214951, transparent 54%), #0c1826;
-  color: #e8f3f7;
-  overflow: auto;
+  grid-template-columns: 224px minmax(0, 1fr);
+  background: #0d1927;
+  color: #eff5fb;
 }
-.chart {
+.startRail {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: #142334;
+  padding: 34px 18px 24px;
+  border-right: 1px solid var(--line);
+}
+.startRail strong {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 20px;
+  letter-spacing: -0.04em;
+  margin: 0 8px 36px;
+}
+.startRail strong svg {
+  width: 30px;
+  height: 30px;
+  color: var(--mint);
+}
+.startRail > button,
+.railBottom > button {
+  justify-content: flex-start;
+  padding: 12px;
+  gap: 10px;
+}
+.startRail kbd {
+  font-family: inherit;
+  font-size: 11px;
+  margin-left: auto;
+  opacity: 0.7;
+}
+.railBottom {
+  margin-top: auto;
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+.railBottom .desktopMenu {
+  display: none;
+}
+.railBottom > button {
+  width: 100%;
+}
+.railBottom > button:after {
+  content: "设置";
+}
+.startBody {
+  overflow: auto;
+  padding: clamp(24px, 5vh, 68px) clamp(26px, 5vw, 96px);
+  scrollbar-width: thin;
+}
+.startBody h1 {
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.startTitle,
+.previewInfo,
+.setupActions,
+.setupTitle,
+.recentRow,
+.startTitle label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.startTitle,
+.previewInfo {
+  justify-content: space-between;
+}
+.startTitle h2 {
+  font-size: 18px;
+}
+.templates {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin: 20px 0 42px;
+}
+.templates button {
+  display: block;
+  padding: 0;
+  text-align: left;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #192b3d;
+  color: #edf5f9;
+}
+.templates button:hover {
+  border-color: var(--mint);
+  background: #20394b;
+}
+.templates button > span {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 14px;
+  font-weight: 600;
+}
+.templates svg,
+.recentRow svg,
+.emptyShelf > svg {
+  color: var(--mint);
+}
+.worldSample {
+  position: relative;
+  background: #163c52;
+}
+.worldSample canvas {
+  width: 100%;
+  height: auto;
+  display: block;
+  position: static;
+}
+.worldSample:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(#fff1 1px, transparent 1px),
+    linear-gradient(90deg, #fff1 1px, transparent 1px);
+  background-size: 12.5% 22.22%;
+  pointer-events: none;
+}
+.worldSample span {
+  position: absolute;
+  inset: 0;
   display: grid;
   place-items: center;
-  gap: 30px;
-  color: #95dbc6;
-  letter-spacing: 0.26em;
-  font-size: 11px;
+  background: #11203099;
+  color: white;
+  font-size: 12px;
+  white-space: normal;
 }
-.chart svg {
-  width: min(32vw, 55vh);
-  height: auto;
-  stroke-width: 0.25;
-  outline: 1px dashed #a2ddd752;
-  outline-offset: 10px;
-  border-radius: 100%;
-  background: repeating-radial-gradient(
-    circle,
-    transparent 0 14%,
-    #c4ead72b 14.2% 14.4%
-  );
-  transform: rotate(-12deg);
+.emptyShelf {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  min-height: clamp(184px, 33vh, 360px);
+  margin-top: 16px;
+  border: 1px dashed #b9d5ed35;
+  border-radius: 14px;
+  background: #132233;
 }
-.landing .startPage {
-  width: min(420px, 42vw);
-  max-height: 90vh;
-  padding: 32px;
-  border: 1px solid #95c8ce38;
-  border-radius: 18px;
-  background: #152637e6;
-  box-shadow: 0 20px 64px #0003;
-  overflow: auto;
+.emptyShelf > svg {
+  width: 32px;
+  height: 32px;
+  margin-bottom: 12px;
 }
-.landing .startPage > b {
-  float: none;
-  letter-spacing: 0.13em;
-  font-size: 11px;
+.emptyShelf p {
+  margin: 6px 0 15px;
 }
-.startPage h1 {
-  font-size: 36px;
-  font-weight: 600;
-  margin: 12px 0;
-  letter-spacing: -0.04em;
+.emptyShelf button,
+.previewInfo button {
+  background: #83daca12;
+  color: var(--mint);
 }
-.startPage > button {
-  width: 100%;
-  justify-content: flex-start;
-  padding: 15px;
-  margin-top: 10px;
-  border: 1px solid #ffffff16;
+.startTitle label {
+  background: #152638;
+  border-radius: 8px;
+  padding: 8px 12px;
+  color: #a5b6c8;
 }
-.startPage > p:first-of-type {
-  margin-bottom: 26px;
+.startTitle input {
+  width: 180px;
+  outline: none;
+}
+.startTitle label:focus-within {
+  box-shadow: 0 0 0 1px var(--mint);
+}
+.recentRow {
+  border-bottom: 1px solid var(--line);
+  padding: 7px 0;
+}
+.recentRow button:first-child {
+  min-width: 0;
+  flex: 1;
+  text-align: left;
+  gap: 16px;
+}
+.recentRow span,
+.recentRow small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: block;
+}
+.recentRow time {
+  margin-left: auto;
+  color: #adbecd;
+  font-size: 12px;
+}
+.setup {
+  height: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(245px, 33%);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 22px 30px;
+}
+.setupTitle,
+.setupActions {
+  grid-column: 1/-1;
+}
+.setupActions {
+  border-top: 1px solid var(--line);
+  padding-top: 18px;
+}
+.setupActions button {
+  padding: 10px 20px;
+}
+.previewPane {
+  align-self: center;
+}
+.previewPane .worldSample {
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+}
+.previewInfo {
+  margin-top: 14px;
+}
+.setupControls {
+  padding: 0 18px 22px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  min-width: 0;
+  min-height: 0;
+}
+.startNotice {
+  position: fixed;
+  bottom: 16px;
+  left: 240px;
+  background: #20384a;
+  padding: 12px 18px;
+  border-radius: 10px;
+  max-width: 50vw;
+  pointer-events: none;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 1050px) {
+  .landing {
+    grid-template-columns: 196px minmax(0, 1fr);
+  }
+  .startBody {
+    padding: 24px;
+  }
+  .templates {
+    gap: 9px;
+  }
+  .startRail {
+    padding-inline: 12px;
+  }
+  .setup {
+    gap: 16px;
+  }
 }
 .nativeSheet.preferences {
   overflow: auto;

@@ -1,4 +1,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+mod recent;
 mod terrain;
 use serde::{Deserialize, Serialize};
 use std::{fs, io::Write, sync::Mutex};
@@ -207,7 +208,16 @@ fn map_file_roundtrip() {
     assert!(decode_map(&serde_json::to_vec(&map).unwrap()).is_err());
 }
 #[tauri::command]
-async fn globe(seed: u32, layout: u8, sea: i32, rough: u32) -> Response {
+async fn globe(seed: u32, layout: u8, sea: i32, rough: u32, bathymetry: Option<bool>) -> Response {
+    if !bathymetry.unwrap_or(false) {
+        return Response::new(terrain::sample_grid::<3200, 1800>(
+            seed,
+            layout,
+            sea.clamp(-60, 60),
+            rough.min(180),
+            false,
+        ));
+    }
     Response::new(terrain::globe(
         seed,
         layout,
@@ -216,7 +226,19 @@ async fn globe(seed: u32, layout: u8, sea: i32, rough: u32) -> Response {
     ))
 }
 #[tauri::command]
-async fn write_atlas(request: tauri::ipc::Request<'_>) -> Result<bool, String> {
+async fn world_preview(seed: u32, layout: u8, sea: i32, rough: u32) -> Response {
+    Response::new(terrain::globe_grid::<800, 450>(
+        seed,
+        layout,
+        sea.clamp(-60, 60),
+        rough.min(180),
+    ))
+}
+#[tauri::command]
+async fn write_atlas(
+    app: tauri::AppHandle,
+    request: tauri::ipc::Request<'_>,
+) -> Result<bool, String> {
     let tauri::ipc::InvokeBody::Raw(data) = request.body() else {
         return Err("格式错误".into());
     };
@@ -236,17 +258,31 @@ async fn write_atlas(request: tauri::ipc::Request<'_>) -> Result<bool, String> {
         return Ok(false);
     };
     write_file(&path, ext, data)?;
+    if ext == "aethermap" {
+        let _ = recent::remember(&app, path);
+    }
     Ok(true)
 }
 #[tauri::command]
-async fn read_atlas() -> Result<Response, String> {
-    let Some(path) = choose("aethermap", false)? else {
+async fn read_atlas(
+    app: tauri::AppHandle,
+    recent_path: Option<std::path::PathBuf>,
+) -> Result<Response, String> {
+    let Some(path) = (match recent_path {
+        Some(p) => Some(recent::resolve(&app, p)?),
+        None => choose("aethermap", false)?,
+    }) else {
         return Ok(Response::new(vec![]));
     };
     if path.metadata().map_err(err)?.len() > 96 * 1024 * 1024 {
         return Err("文件过大".into());
     }
-    Ok(Response::new(fs::read(path).map_err(err)?))
+    let bytes = fs::read(&path).map_err(err)?;
+    if bytes.is_empty() {
+        return Err("工程文件为空".into());
+    }
+    recent::stage(&app, path);
+    Ok(Response::new(bytes))
 }
 #[tauri::command]
 async fn export_companion(format: String, content: String) -> Result<bool, String> {
@@ -267,6 +303,7 @@ async fn export_companion(format: String, content: String) -> Result<bool, Strin
 fn main() {
     tauri::Builder::default()
         .manage(Mutex::new(Studio::default()))
+        .manage(recent::History::default())
         .invoke_handler(tauri::generate_handler![
             reference,
             preview,
@@ -274,6 +311,10 @@ fn main() {
             open_map,
             save,
             globe,
+            world_preview,
+            recent::recent_worlds,
+            recent::edit_recent,
+            recent::accept_world,
             write_atlas,
             read_atlas,
             export_companion

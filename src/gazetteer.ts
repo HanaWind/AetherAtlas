@@ -1,3 +1,4 @@
+import { homes } from "./houses.ts";
 import type { Item, World, P } from "./world";
 
 export function catalogue(world: World) {
@@ -72,18 +73,49 @@ function curve(pts: P[]) {
 }
 // Editable city geometry only. Decorative canvas patterns are omitted.
 export function citySvg(world: World, city: string) {
-  const town = world.items.find((o) => o.kind === "城市" && o.id === city);
+  const town = world.items.find(
+    (o) => ["城市", "村镇"].includes(o.kind) && o.id === city,
+  );
   if (!town) throw Error("请先进入城市");
   const groups: Record<string, string[]> = {
     districts: [],
+    houses: [],
     walls: [],
     water: [],
     routes: [],
     sites: [],
     labels: [],
   };
-  for (const o of world.items) {
-    if (o.map !== city) continue;
+  const local = world.items.filter((o) => o.map === city);
+  for (const h of homes(local)) {
+    const { front, depth, angle } = h.footprint!;
+    const fill = /^#[0-9a-f]{6}$/i.test(h.color) ? h.color : "#d8c7af";
+    groups.houses.push(
+      '<rect data-id="' +
+        escape(h.id) +
+        '" transform="translate(' +
+        h.x +
+        " " +
+        h.y +
+        ") rotate(" +
+        angle +
+        ')" x="' +
+        -front / 2 +
+        '" y="' +
+        -depth / 2 +
+        '" width="' +
+        front +
+        '" height="' +
+        depth +
+        '" fill="' +
+        fill +
+        '" stroke="#816d59" stroke-width="0.5"><title>' +
+        escape(h.name) +
+        "</title></rect>",
+    );
+  }
+  for (const o of local) {
+    if (o.footprint) continue;
     const attrs =
       'data-id="' + escape(o.id) + '" data-kind="' + escape(o.kind) + '"';
     const color = /^#[0-9a-f]{6}$/i.test(o.color) ? o.color : "";
@@ -109,13 +141,16 @@ export function citySvg(world: World, city: string) {
           "<path " +
             attrs +
             ' d="' +
-            curve(o.points) +
+            (o.kind === "道路" ? "M" + o.points.join(" L") : curve(o.points)) +
             '" fill="none" stroke="' +
             (color || (river ? "#328ca6" : "#fff4d3")) +
             '" stroke-width="' +
             (o.width || 2) +
             '" ' +
-            (o.kind === "航线" ? 'stroke-dasharray="8 6"' : "") +
+            (o.kind === "道路" ? 'data-grade="' + (o.grade ?? 0) + '" ' : "") +
+            (o.kind === "航线" || o.grade === -1
+              ? 'stroke-dasharray="8 6"'
+              : "") +
             "/>",
         );
         continue;

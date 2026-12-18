@@ -70,12 +70,16 @@ export function ask(
 const initial = {
   terrain: true,
   boundaries: true,
+  municipal: true,
   tint: false,
   footprints: true,
+  houseZoom: 55,
   streetNames: true,
   align: true,
   buildingZoom: 1200,
   snapRadius: 12,
+  smooth: true,
+  continuous: true,
   speed: 100,
   detail: 350,
   labels: 100,
@@ -201,7 +205,8 @@ export function DesktopMenu({
           [
             ["滚轮缩放速度", "speed", 40, 200],
             ["城市分区显示倍率", "detail", 200, 700],
-            ["建筑显示倍率", "buildingZoom", 750, 3200],
+            ["大陆 · 建筑图标倍率", "buildingZoom", 750, 3200],
+            ["城市 · 沿街房屋倍率", "houseZoom", 35, 180],
             ["吸附半径", "snapRadius", 4, 30],
             ["标注大小", "labels", 75, 150],
           ] as const
@@ -225,7 +230,10 @@ export function DesktopMenu({
         <h3>地貌与城市图层</h3>
         {(
           [
+            ["smooth", "平滑滚轮缩放"],
+            ["continuous", "进入城市保留位置，缩远自动回到大陆"],
             ["terrain", "放大时细化海岸与地貌边缘"],
+            ["municipal", "大陆图按城市归属显示推算辖界"],
             ["boundaries", "显示城界与分区虚线"],
             ["tint", "淡彩标记分区用途"],
             ["footprints", "近景显示沿街房屋轮廓"],
@@ -256,7 +264,7 @@ export function DesktopMenu({
             checked={draft.snap}
             onChange={(e) => set({ ...draft, snap: e.target.checked })}
           />{" "}
-          城内绘路自动吸附相邻路口
+          绘路自动吸附相邻路口
         </label>
         <label>
           <input

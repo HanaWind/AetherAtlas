@@ -104,14 +104,22 @@ export function Gazetteer({
       wait(false);
     }
   }
-  const svgId = current?.kind === "城市" ? current.id : current?.map;
+  const svgId =
+    current && ["城市", "村镇"].includes(current.kind)
+      ? current.id
+      : current?.map;
   return (
     <>
       <button title="世界志 · Ctrl+K" onClick={open}>
         <BookOpen />
         世界志
       </button>
-      <dialog className="nativeSheet gazette" ref={dialog} aria-label="世界志" onClose={() => setVisible(false)}>
+      <dialog
+        className="nativeSheet gazette"
+        ref={dialog}
+        aria-label="世界志"
+        onClose={() => setVisible(false)}
+      >
         <h2>
           <BookOpen />
           世界志
@@ -241,9 +249,9 @@ export function Gazetteer({
                       onClick={() => output("svg", svgId)}
                     >
                       <Download />
-                      城市分层 SVG
+                      聚落分层 SVG
                     </button>
-                    <p>导出整座城市，建筑用首字标记。</p>
+                    <p>导出整座城市，房屋保留轮廓，地标图标以首字表示。</p>
                   </>
                 )}
               </>

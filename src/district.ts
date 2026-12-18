@@ -1,3 +1,7 @@
+import { detailAt, settlement } from "./levels";
+import { marker } from "./markers";
+import { townScale } from "./navigation";
+import { homes } from "./houses";
 import type { Preferences } from "./desktop";
 import { type Item, type P, buildings } from "./world";
 type C = CanvasRenderingContext2D;
@@ -35,48 +39,40 @@ export function polygon(c: C, p: P[]) {
 }
 export const area = (o: Item) => o.kind === "城界" || o.kind === "分区";
 
-export const townScale = 0.029;
 function street(c: C, o: Item, scale: number, prefs: Preferences) {
-  if (o.subtype === "支路" && scale < 0.42) return;
+  if (
+    (o.subtype === "支路" && scale < 0.42) ||
+    (o.subtype === "次干道" && scale < 0.22)
+  )
+    return;
   const pts = o.points!,
     road = o.kind === "道路";
   const width = Math.max(o.width || 3, 1.15 / scale);
-  if (road && prefs.footprints && scale >= 0.55) {
-    // Stable contextual footprints, independent of administrative polygons.
-    for (let i = 1; i < pts.length; i++) {
-      const [x, y] = pts[i - 1],
-        [u, v] = pts[i],
-        len = Math.hypot(u - x, v - y);
-      if (len < 28) continue;
-      c.save();
-      c.translate(x, y);
-      c.rotate(Math.atan2(v - y, u - x));
-      for (let j = 14; j < len - 12; j += 17) {
-        for (const sign of [-1, 1]) {
-          const t = Math.sin(j * 7 + x + y * 3 + sign);
-          if (t < -0.84) continue;
-          const depth = 10 + 4 * t,
-            offset = width * 0.5 + 4;
-          c.fillStyle = "#d8c7af";
-          c.strokeStyle = "#816d5977";
-          c.lineWidth = 0.75 / scale;
-          const top = sign > 0 ? offset : -offset - depth;
-          c.fillRect(j, top, 12, depth);
-          c.strokeRect(j, top, 12, depth);
-        }
-      }
-      c.restore();
-    }
-  }
   c.beginPath();
   for (const p of pts) c.lineTo(...p);
-  c.strokeStyle = road ? "#766d6088" : "#4c93ae";
+  if (o.grade === -1) c.setLineDash([6 / scale, 4 / scale]);
+  c.strokeStyle = o.grade === 1 ? "#734930" : road ? "#766d6088" : "#4c93ae";
   c.lineWidth = width + 1.5 / scale;
   c.stroke();
-  c.strokeStyle = o.color || (road ? "#fff9e8" : "#87cadd");
+  c.strokeStyle =
+    o.color ||
+    (road ? ((o.width || 0) >= 9 ? "#ffe6a8" : "#fffdf5") : "#87cadd");
   c.lineWidth = width;
   c.stroke();
-  if (road && prefs.streetNames && scale >= 1.25) {
+  c.setLineDash([]);
+  if (road && width >= 9 && scale > 2.5) {
+    c.save();
+    c.setLineDash([4, 3]);
+    c.lineWidth = 1 / scale;
+    c.strokeStyle = "#ae884d";
+    c.stroke();
+    c.restore();
+  }
+  if (
+    road &&
+    prefs.streetNames &&
+    scale >= (o.subtype === "支路" ? 2.2 : 1.05)
+  ) {
     const [x, y] = pts[0],
       [u, v] = pts.at(-1)!;
     if (Math.hypot(u - x, v - y) * scale < o.name.length * 16) return;
@@ -97,6 +93,55 @@ function street(c: C, o: Item, scale: number, prefs: Preferences) {
     c.restore();
   }
 }
+
+export function roof(
+  c: C,
+  h: Pick<Item, "x" | "y" | "footprint" | "color">,
+  scale: number,
+  selected = false,
+) {
+  if (!h.footprint) return;
+  const { front: w, depth: d, angle } = h.footprint;
+  c.save();
+  c.translate(h.x, h.y);
+  c.rotate((angle * Math.PI) / 180);
+  if (scale >= 1.1) {
+    c.fillStyle = "#46372438";
+    c.fillRect(-w / 2 + 1, -d / 2 + 1, w, d);
+  }
+  c.fillStyle = h.color || "#d8c7af";
+  c.fillRect(-w / 2, -d / 2, w, d);
+  if (scale >= 1.5) {
+    c.fillStyle = "#55392a25";
+    c.fillRect(-w / 2, 0, w, d / 2);
+    c.beginPath();
+    c.moveTo(-w / 2, 0);
+    c.lineTo(w / 2, 0);
+    c.strokeStyle = "#fff7dfaa";
+    c.lineWidth = 0.85 / scale;
+    c.stroke();
+  }
+  c.strokeStyle = selected ? "#007974" : "#765d4999";
+  c.lineWidth = (selected ? 2.5 : 0.75) / scale;
+  c.strokeRect(-w / 2, -d / 2, w, d);
+  if (selected && Math.min(w, d) * scale >= 17) {
+    c.fillStyle = "#fff";
+    for (const x of [-w / 2, w / 2])
+      for (const y of [-d / 2, d / 2]) {
+        c.beginPath();
+        c.arc(x, y, 3.5 / scale, 0, 7);
+        c.fill();
+        c.stroke();
+      }
+  }
+  c.restore();
+}
+export type CityGhost = {
+  parts: Item[];
+  opacity: number;
+  sketch?: ImageBitmap;
+  align: { x: number; y: number; scale: number; angle: number };
+};
 export function districts(
   c: C,
   objects: Item[],
@@ -107,6 +152,7 @@ export function districts(
   roads: boolean,
   rivers: boolean,
   compact = false,
+  ghost?: CityGhost,
 ) {
   const list = objects.filter(area);
   c.save();
@@ -122,14 +168,69 @@ export function districts(
     if (!o.points || o.kind === "城界") continue;
     if (prefs.tint || o.id === selection || o.subtype === "园林") {
       polygon(c, o.points);
-      c.globalAlpha = o.id === selection ? 0.34 : 0.18;
+      const alpha = c.globalAlpha;
+      c.globalAlpha *= o.id === selection ? 0.34 : 0.18;
       c.fillStyle = o.color || "#76b19d";
       c.fill();
-      c.globalAlpha = 1;
+      c.globalAlpha = alpha;
     }
   }
+  if (ghost) {
+    c.save();
+    c.globalAlpha = ghost.opacity;
+    c.lineJoin = "round";
+    if (ghost.sketch) {
+      const { x, y, scale, angle } = ghost.align,
+        bitmap = ghost.sketch;
+      const k =
+        (Math.min(1600 / bitmap.width, 900 / bitmap.height) * scale) / 100;
+      c.save();
+      c.translate(800 + x, 450 + y);
+      c.rotate((angle * Math.PI) / 180);
+      c.scale(k, k);
+      c.drawImage(bitmap, -bitmap.width / 2, -bitmap.height / 2);
+      c.restore();
+    }
+    for (const o of ghost.parts) {
+      if (!o.points || o.kind === "分区") continue;
+      c.beginPath();
+      for (const p of o.points) c.lineTo(...p);
+      if (o.kind === "城界") c.closePath();
+      c.strokeStyle =
+        o.kind === "河流"
+          ? "#0583ce"
+          : o.kind === "城界"
+            ? "#5a3988"
+            : "#0b6980";
+      c.lineWidth = Math.max(1.5 / scale, (o.width || 3) * 0.75);
+      c.setLineDash(o.kind === "城界" ? [9 / scale, 5 / scale] : []);
+      c.stroke();
+    }
+    c.restore();
+  }
+  const houses =
+    (prefs.footprints && scale >= prefs.houseZoom / 100) || selection
+      ? homes(objects)
+      : [];
+  const visible = (h: Item) => {
+    const m = screen.a * 80,
+      x = h.x * screen.a + screen.e,
+      y = h.y * screen.d + screen.f;
+    return (
+      x >= -m && y >= -m && x <= c.canvas.width + m && y <= c.canvas.height + m
+    );
+  };
+  const screen = c.getTransform();
+  if (prefs.footprints && scale >= prefs.houseZoom / 100) {
+    c.save();
+    c.globalAlpha *= Math.min(1, 0.35 + (scale - prefs.houseZoom / 100) * 4);
+    for (const h of houses) if (visible(h)) roof(c, h, scale);
+    c.restore();
+  }
   for (const o of [...objects].sort(
-    (a, b) => Number(b.subtype === "支路") - Number(a.subtype === "支路"),
+    (a, b) =>
+      (a.grade || 0) - (b.grade || 0) ||
+      Number(b.subtype === "支路") - Number(a.subtype === "支路"),
   ))
     if (
       o.points &&
@@ -158,7 +259,7 @@ export function districts(
         c.stroke();
       }
   }
-  if (names && scale >= 0.29)
+  if (names && scale >= 0.29 && scale < 3.5)
     for (const o of list)
       if (o.kind === "分区") {
         const f = (13 * prefs.labels) / 100 / scale;
@@ -170,6 +271,26 @@ export function districts(
         c.strokeText(o.name, o.x, o.y - 1.6 * f);
         c.fillText(o.name, o.x, o.y - 1.6 * f);
       }
+  for (const o of objects)
+    if (
+      o.footprint &&
+      visible(o) &&
+      names &&
+      prefs.footprints &&
+      scale >= 3 &&
+      o.footprint.front * scale > o.name.length * 11
+    ) {
+      c.font = 10 / scale + "px sans-serif";
+      c.textAlign = "center";
+      c.textBaseline = "middle";
+      c.lineWidth = 2 / scale;
+      c.strokeStyle = "#fff9e1";
+      c.fillStyle = "#493e34";
+      c.strokeText(o.name, o.x, o.y);
+      c.fillText(o.name, o.x, o.y);
+    }
+  const picked = houses.find((h) => h.id === selection);
+  if (picked) roof(c, picked, scale, true);
   c.restore();
 }
 export function cityDetail(
@@ -183,12 +304,13 @@ export function cityDetail(
   rivers: boolean,
 ) {
   if (scale < prefs.detail / 100) return;
-  const k = townScale;
+
   const screen = c.getTransform();
   for (const town of all)
-    if (town.kind === "城市") {
+    if (settlement(town) && scale >= detailAt(town, prefs.detail)) {
+      const k = townScale(town);
       const point = screen.transformPoint(new DOMPoint(town.x, town.y));
-      const margin = screen.a * 26;
+      const margin = screen.a * (k * 830);
       if (
         point.x < -margin ||
         point.y < -margin ||
@@ -199,20 +321,25 @@ export function cityDetail(
       const parts = all.filter((o) => o.map === town.id);
       if (!parts.length) continue;
       c.save();
+      c.globalAlpha = Math.min(
+        1,
+        (scale - detailAt(town, prefs.detail)) / 0.85 + 0.25,
+      );
       c.translate(town.x, town.y);
       c.scale(k, k);
       c.translate(-800, -450);
       const s = scale * k;
       districts(c, parts, s, names, "", prefs, roads, rivers, true);
-      if (icons && scale >= prefs.buildingZoom / 100)
+      c.globalAlpha = Math.min(
+        1,
+        Math.max(0, (scale - detailAt(town, prefs.buildingZoom)) / 2 + 0.3),
+      );
+      if (icons && scale >= detailAt(town, prefs.buildingZoom))
         for (const o of parts) {
-          if (o.points) continue;
+          if (o.points || o.footprint) continue;
           if (o.kind === "建筑") symbol(c, o, 0.79 / s);
           else if (o.kind !== "地名") {
-            c.fillStyle = "#805336";
-            c.beginPath();
-            c.arc(o.x, o.y, 4 / s, 0, 7);
-            c.fill();
+            marker(c, o.kind, o.x, o.y, 0.85 / s, o.color);
           }
           if (names && s >= 0.58) {
             c.font = (12 * prefs.labels) / 100 / s + "px sans-serif";

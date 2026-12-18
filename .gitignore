@@ -55,6 +55,7 @@ vite.config.*.timestamp-*
 *.swo
 *~
 DESIGN_PROPOSAL.md
+IMPLEMENTATION_GAPS.md
 
 # Editor and OS metadata
 .idea/

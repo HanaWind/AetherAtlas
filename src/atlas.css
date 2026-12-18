@@ -179,3 +179,37 @@
     display: none;
   }
 }
+
+.lotPanel {
+  padding: 10px;
+  background: #0d1926;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  margin: 12px 0;
+  gap: 4px;
+}
+.lotPanel h2 {
+  font-size: 13px;
+  color: var(--mint);
+}
+.lotPanel button:not(.primary) {
+  flex: 1;
+  font-size: 12px;
+  padding-inline: 5px;
+  background-color: #87dcc512;
+}
+.lotPanel input[type="range"] {
+  margin: 10px 0 12px;
+}
+.lotPanel p {
+  margin: 8px 0 0;
+}
+
+.lotPanel .primary {
+  margin-top: 8px;
+}
+.inspector fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}

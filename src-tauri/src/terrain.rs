@@ -52,8 +52,24 @@ fn noise(x: f32, y: f32, s: u32) -> f32 {
 }
 // Packed world samples: shore distance, relief, moisture, boundary distortion.
 pub fn globe(seed: u32, layout: u8, sea: i32, rough: u32) -> Vec<u8> {
-    const W: usize = 3200;
-    const H: usize = 1800;
+    globe_grid::<3200, 1800>(seed, layout, sea, rough)
+}
+pub fn globe_grid<const W: usize, const H: usize>(
+    seed: u32,
+    layout: u8,
+    sea: i32,
+    rough: u32,
+) -> Vec<u8> {
+    sample_grid::<W, H>(seed, layout, sea, rough, true)
+}
+pub fn sample_grid<const W: usize, const H: usize>(
+    seed: u32,
+    layout: u8,
+    sea: i32,
+    rough: u32,
+    bathymetry: bool,
+) -> Vec<u8> {
+    let step = 1600. / W as f32;
     let mut out = vec![0; W * H * 4];
     let cores: &[(f32, f32, f32, f32)] = match layout {
         1 => &[
@@ -79,11 +95,11 @@ pub fn globe(seed: u32, layout: u8, sea: i32, rough: u32) -> Vec<u8> {
         ],
     };
     std::thread::scope(|scope| {
-        for (part, chunk) in out.chunks_mut(W * 4 * 225).enumerate() {
+        for (part, chunk) in out.chunks_mut(W * 4 * (H / 8)).enumerate() {
             scope.spawn(move || {
                 for (i, pixel) in chunk.chunks_exact_mut(4).enumerate() {
-                    let x = (i % W) as f32 * 0.5;
-                    let y = (part * 225 + i / W) as f32 * 0.5;
+                    let x = (i % W) as f32 * step;
+                    let y = (part * (H / 8) + i / W) as f32 * step;
                     let n = |f: f32, s: u32| noise(x / f, y / f, seed ^ s);
                     let warp = |s: u32| {
                         n(135., s) * 135.
@@ -109,10 +125,15 @@ pub fn globe(seed: u32, layout: u8, sea: i32, rough: u32) -> Vec<u8> {
                             (((a - 800.) / 295.).powi(2) + ((b - 440.) / 125.).powi(2) - 1.) * 90.,
                         )
                     }
-                    d -= sea as f32;
+                    if !bathymetry {
+                        d -= sea as f32;
+                    }
                     if d < 0. && d > -105. {
                         d = d
                             .max((n(24., 836) + n(9., 739) * 0.42 - 0.48 - d.abs() / 1050.) * 100.);
+                    }
+                    if bathymetry {
+                        d -= sea as f32;
                     }
                     d = d.min(x.min(y).min(1600. - x).min(900. - y) - 17.);
                     let ridge = (1. - (noise(a / 204., b / 204., seed ^ 47) * 4.).abs()).max(0.);
@@ -123,7 +144,11 @@ pub fn globe(seed: u32, layout: u8, sea: i32, rough: u32) -> Vec<u8> {
                         + n(4., 44) * 22.)
                         * (d / 66.).clamp(0.12, 1.);
                     pixel.copy_from_slice(&[
-                        (128. + d * 1.6) as u8,
+                        if bathymetry && d < 0. {
+                            (128. * (d / 76.).exp()).min(127.) as u8
+                        } else {
+                            (128. + d * 1.6) as u8
+                        },
                         relief as u8,
                         (128. + n(250., 428) * 215. + dx * 0.5 + n(36., 718) * 48.) as u8,
                         (128. + dy * 1.65) as u8,
@@ -286,4 +311,29 @@ mod tests {
         stroke.points.clear();
         assert!(edit(land, &stroke).is_err());
     }
+}
+
+#[test]
+fn preview_matches_full_grid() {
+    let full = globe(765, 2, 4, 99);
+    let small = globe_grid::<800, 450>(765, 2, 4, 99);
+    for i in 0..800 * 450 {
+        let j = (i / 800 * 4 * 3200 + i % 800 * 4) * 4;
+        assert_eq!(&small[i * 4..i * 4 + 4], &full[j..j + 4]);
+    }
+}
+
+#[test]
+fn falling_sea_only_exposes_shallower_ground() {
+    let low = globe_grid::<400, 225>(514, 0, -30, 106);
+    let high = globe_grid::<400, 225>(514, 0, 20, 106);
+    let mut exposed = 0;
+    for (a, b) in low.chunks_exact(4).zip(high.chunks_exact(4)) {
+        assert!(a[0] >= b[0]);
+        if a[0] >= 128 && b[0] < 128 {
+            assert!(b[0] >= 66);
+            exposed += 1;
+        }
+    }
+    assert!(exposed > 0);
 }

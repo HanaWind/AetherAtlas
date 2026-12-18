@@ -123,7 +123,7 @@ export function terrainTiles(
   return (ctx: CanvasRenderingContext2D) => {
     const { a, e, f } = ctx.getTransform();
     if (a < 3) return;
-    const factor = Math.min(128, 2 ** Math.ceil(Math.log2(a / 2))),
+    const factor = Math.min(1024, 2 ** Math.ceil(Math.log2(a / 2))),
       span = side / (2 * factor);
     const right = Math.min(w / 2, (ctx.canvas.width - e) / a),
       bottom = Math.min(h / 2, (ctx.canvas.height - f) / a);
